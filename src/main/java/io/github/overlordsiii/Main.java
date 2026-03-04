@@ -130,58 +130,39 @@ public class Main {
 
 		return calendar.getId();
 	}
+
 	private static void copyEventsFromCalendarToCalendar(String sourceCalendarId, String destCalendarId) throws IOException {
 		Main.LOGGER.info(String.format("Starting copyEventsFromCalendarToCalendar from %s to %s", sourceCalendarId, destCalendarId));
-
-		Map<LocalDate, List<Shift>> archShifts = new HashMap<>();
-		Map<LocalDate, List<Shift>> dcShifts = new HashMap<>();
+		//Map<LocalDate, List<Shift>> archShifts = new HashMap<>();
+		//Map<LocalDate, List<Shift>> dcShifts = new HashMap<>();
 
 		List<Event> allEvents = CalendarUtil.getAllEvents(sourceCalendarId);
 		Main.LOGGER.info(String.format("Fetched %s events from source calendar %s", allEvents.size(), sourceCalendarId));
 
+		List<Shift> archShifts = new ArrayList<>();
+		List<Shift> dcShifts = new ArrayList<>();
+
+		// Sort events based on if they're in arch or dc
 		for (Event event : allEvents) {
-			String summary = event.getSummary();
-			Main.LOGGER.info(String.format("Processing event '%s', start: %s, end: %s",
-					summary, TimeUtil.formatEventDateTime(event.getStart()), TimeUtil.formatEventDateTime(event.getEnd())));
-
 			LocalDateTime start = TimeUtil.toLocalDateTime(event.getStart(),
-					CONFIG.getConfigOption("time-zone", str -> ZoneId.of(Util.parseEnumSafe(str, TimeZone.class).getZone())));
-			LocalDateTime end = TimeUtil.toLocalDateTime(event.getEnd(),
-					CONFIG.getConfigOption("time-zone", str -> ZoneId.of(Util.parseEnumSafe(str, TimeZone.class).getZone())));
-
-			LocalDate date = start.toLocalDate();
+		 			CONFIG.getConfigOption("time-zone", str -> ZoneId.of(Util.parseEnumSafe(str, TimeZone.class).getZone())));
+		 	LocalDateTime end = TimeUtil.toLocalDateTime(event.getEnd(),
+		 			CONFIG.getConfigOption("time-zone", str -> ZoneId.of(Util.parseEnumSafe(str, TimeZone.class).getZone())));
+			String summary = event.getSummary();
 			boolean archnet = summary.contains("ArchNet");
-			Map<LocalDate, List<Shift>> shiftMap = archnet ? archShifts : dcShifts;
-
-			List<Shift> intervals = shiftMap.computeIfAbsent(date, k -> new ArrayList<>());
-			Shift mergedInterval = new Shift(start, end);
-
-			List<Shift> newIntervals = new ArrayList<>();
-
-			for (Shift interval : intervals) {
-				if (interval.getStart().isAfter(mergedInterval.getEnd())) {
-					newIntervals.add(mergedInterval);
-					mergedInterval = interval;
-				} else {
-					mergedInterval = new Shift(
-							TimeUtil.minDate(mergedInterval.getStart(), interval.getStart()),
-							TimeUtil.maxDate(mergedInterval.getEnd(), interval.getEnd())
-					);
-				}
-			}
-
-			newIntervals.add(mergedInterval);
-
-
-			shiftMap.put(date, newIntervals);
+			List<Shift> shiftList = archnet ? archShifts : dcShifts;
+			shiftList.add(new Shift(start, end));
 		}
+
+		Shift.combineShiftList(archShifts);
+		Shift.combineShiftList(dcShifts);
 
 		ZoneId timeZone = CONFIG.getConfigOption("time-zone", str -> ZoneId.of(Util.parseEnumSafe(str, TimeZone.class).getZone()));
 
-		Main.LOGGER.info(String.format("Inserting %d ArchNet shifts into destination calendar %s", archShifts.values().stream().mapToInt(List::size).sum(), destCalendarId));
+		Main.LOGGER.info(String.format("Inserting %d ArchNet shifts into destination calendar %s", archShifts.size(), destCalendarId));
 		CalendarUtil.insertEvents(archShifts, timeZone, destCalendarId, true);
 
-		Main.LOGGER.info(String.format("Inserting %d DC shifts into destination calendar %s", dcShifts.values().stream().mapToInt(List::size).sum(), destCalendarId));
+		Main.LOGGER.info(String.format("Inserting %d DC shifts into destination calendar %s", dcShifts.size(), destCalendarId));
 		CalendarUtil.insertEvents(dcShifts, timeZone, destCalendarId, false);
 
 		Main.LOGGER.info(String.format("Finished copyEventsFromCalendarToCalendar from %s to %s", sourceCalendarId, destCalendarId));

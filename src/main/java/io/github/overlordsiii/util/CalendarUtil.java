@@ -17,20 +17,36 @@ import static io.github.overlordsiii.Main.CONFIG;
 import static io.github.overlordsiii.Main.SERVICE;
 
 public class CalendarUtil {
-    public static void insertEvents(Map<LocalDate, List<Shift>> map, ZoneId zone, String calendarId, boolean archnet) throws IOException {
-        for (List<Shift> value : map.values()) {
-            for (Shift pair : value) {
-                String configKey = archnet ? "arch-event-color" : "dc-event-color";
+    // public static void insertEvents(Map<LocalDate, List<Shift>> map, ZoneId zone, String calendarId, boolean archnet) throws IOException {
+    //     for (List<Shift> value : map.values()) {
+    //         for (Shift pair : value) {
+    //             String configKey = archnet ? "arch-event-color" : "dc-event-color";
 
-                Event newEvent = new Event()
-                        .setSummary(archnet ? "ArchNet" : "Digital Commons")
-                        .setDescription("")
-                        .setStart(TimeUtil.toEventDateTime(pair.getStart(), zone))
-                        .setEnd(TimeUtil.toEventDateTime(pair.getEnd(), zone))
-                        .setColorId(CONFIG.getConfigOption(configKey, str -> Util.parseEnumSafe(str, EventColor.class).getId()));
+    //             Event newEvent = new Event()
+    //                     .setSummary(archnet ? "ArchNet" : "Digital Commons")
+    //                     .setDescription("")
+    //                     .setStart(TimeUtil.toEventDateTime(pair.getStart(), zone))
+    //                     .setEnd(TimeUtil.toEventDateTime(pair.getEnd(), zone))
+    //                     .setColorId(CONFIG.getConfigOption(configKey, str -> Util.parseEnumSafe(str, EventColor.class).getId()));
 
-                SERVICE.events().insert(calendarId, newEvent).execute();
-            }
+    //             SERVICE.events().insert(calendarId, newEvent).execute();
+    //         }
+    //     }
+    // }
+
+    // List<String> version for alternate copyEvents method
+    public static void insertEvents(List<Shift> shifts, ZoneId zone, String calendarId, boolean archnet) throws IOException {
+        for (Shift shift : shifts) {
+            String configKey = archnet ? "arch-event-color" : "dc-event-color";
+
+            Event newEvent = new Event()
+                         .setSummary(archnet ? "ArchNet" : "Digital Commons")
+                         .setDescription("")
+                         .setStart(TimeUtil.toEventDateTime(shift.getStart(), zone))
+                         .setEnd(TimeUtil.toEventDateTime(shift.getEnd(), zone))
+                         .setColorId(CONFIG.getConfigOption(configKey, str -> Util.parseEnumSafe(str, EventColor.class).getId()));
+
+                 SERVICE.events().insert(calendarId, newEvent).execute();
         }
     }
 
